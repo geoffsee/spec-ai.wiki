@@ -198,8 +198,30 @@ sequenceDiagram
 
 ---
 
-## 6. Findings & Follow-Up Opportunities
+## 6. Token Consumption Analysis
+
+All numbers below are **input + output combined** (`prompt_tokens + completion_tokens` summed across every LLM round-trip in the turn).
+
+Exact counts were captured for **5 of the 11 prompt turns** (4 via `spec-ai`'s `max_total_tokens_per_run` safety stop messages in `examples/self_build.acp.jsonl`, plus Turn 11 via `spec-ai-monitor`'s live OTel `llm.tokens` / `agent.safety.usage` metrics):
+
+| Turn | Session | Tool Calls | Stop Reason | Exact Tokens (`in + out`) |
+|---:|---|---:|---|---:|
+| 1 | `01a2694f` | 43 | `max_tokens` | **814,844** |
+| 3 | `01a2694f` | 26 | `max_tokens` | **836,839** |
+| 4 | `01a2694f` | 29 | `max_tokens` | **817,650** |
+| 10 | `01a26958` | 16 | `max_tokens` | **841,950** |
+| 11 | `01a26960` | 6 | `end_turn` | **95,764** (`91,937` in / `3,827` out) |
+| **Measured subtotal** | — | **120** | — | **3,407,047** |
+
+- **Input/output split (Turn 11):** **~96% input** (`91,937`) / **~4% output** (`3,827`).
+- **Unmeasured turns (Turns 2, 5, 6, 7, 8, 9):** 81 additional tool calls across 6 turns (3 `end_turn`, 3 Groq `tool_use_failed` errors) were not individually retained because `spec-ai-monitor` resets per-process OTel counters on `spec-ai acp` restarts and ACP `session/prompt` responses do not yet include a `usage` payload. Estimating ~16k–35k tokens/tool step puts total experiment spend at **~5.0M–6.5M tokens** (strict lower bound: **3.41M**).
+
+---
+
+## 7. Findings & Optimization Targets
 
 1. **Zero unanswered RPC frames & zero dropped telemetry:** Across 1,647 bidirectional JSON-RPC frames and 1,986 OTel relay events, every request received a paired response (`unanswered_requests: []`) and `spec-ai-monitor` reported zero dropped or malformed events.
-2. **Provider `tool_use_failed` resilience (HTTP 400):** Groq (`openai/gpt-oss-120b`) returned 3 malformed-JSON `tool_use_failed` responses on complex multi-line `file_edit` calls. `spec-ai acp` surfaced clean JSON-RPC `-32603` errors without crashing or corrupting session state; adding an automatic 1–2x internal retry with a format-repair nudge would improve unattended coding loops on OpenAI-compatible providers.
-3. **Per-turn vs. cumulative `max_total_tokens_per_run` on `session/resume`:** Resuming a long-running session counted prior cumulative tokens against `max_total_tokens_per_run` (`800,000`), triggering `StopReason::MaxTokens` early on follow-up prompts. Separating per-prompt token budgets from lifetime session totals would make multi-turn `session/resume` workflows more predictable.
+2. **Surface & persist token accounting (`input`, `output`, `cached`):** Emit token usage in ACP `session/prompt` `_meta`, persist per-session/turn usage in DuckDB, and record `cached_tokens` in `llm.tokens` so optimization work can be measured accurately across restarts.
+3. **Prune/stub stale tool outputs & compact resumed sessions:** In 20–40 tool-call turns, re-sending verbatim `file_read`, `file_write`, and `cargo test` payloads causes quadratic input-token growth (~96% input). Stubbing superseded tool outputs and auto-compacting history on `session/resume` (where Turn 10 burned `841,950` tokens in just 16 tool calls) is the highest-leverage cost reduction.
+4. **Prompt-cache prefix stability:** Keep system prompts, tool schemas, and immutable history prefixes byte-stable to maximize provider-side prompt caching.
+5. **Eliminate wasted round-trips (`47 / 201` tool calls failed):** Add an automatic 1–2× internal retry with format-repair guidance on provider `tool_use_failed` (HTTP 400), graceful fallback when `rg` is absent from `PATH`, and tighter `file_edit` mismatch diagnostics.
