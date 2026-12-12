@@ -4,6 +4,7 @@ Documentation, dogfooding logs, and experiments for [`geoffsee/spec-ai`](https:/
 
 ## Experiments
 
+- [[Experiment: v1.3.0 Neocortex & Graph Memory A/B Evaluation|Experiment-v1.3.0-Neocortex-And-Graph-Memory]] — Live evaluation of `spec-ai-neocortex` (`cortex_mode = "advise"`, SNN observation in `5.7–7.4 ms`, `.cortex.json` snapshot persistence across `session/resume`, late correction detection) + `graph_memory` on official immutable `v1.3.0`.
 - [[Experiment: v1.3.0 ACP Cache-Checkpoint & Dedup Benchmark|Experiment-v1.3.0-ACP-Cache-Checkpoint-Benchmark]] — Pre-release combined RC benchmark for `v1.3.0` (#23–#27): prompt-cache hit rate jumped from 52.5% to **71.4%** (sustained **72.2%** on `session/resume`), `session/resume` uncached input/tool dropped **2.17×** further (`9,540 → 4,401`), and redundant `file_read` dedup fired 12 times live.
 - [[Experiment: v1.2.0 ACP Optimization Benchmark|Experiment-v1.2.0-ACP-Optimization-Benchmark]] — Controlled A/B follow-up on immutable `v1.2.0` measuring exact Input / Output / Cached token splits via ACP `_meta.usage` and DuckDB persistence, prompt-cache hit rates (52.5%), `session/resume` compaction (3.25× fewer tokens/tool), and tool-loop reliability against the `v1.1.1` baseline.
 - [[Experiment: v1.1.1 ACP Dogfood — Building acpspy|Experiment-v1.1.1-ACP-Dogfood-acpspy]] — Initial baseline validation of immutable `v1.1.1` (`spec-ai acp`, `spec-ai-otel-relay`, and `spec-ai-monitor`) driving Groq (`openai/gpt-oss-120b`) to build `acpspy`.
