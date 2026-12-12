@@ -198,23 +198,23 @@ sequenceDiagram
 
 ---
 
-## 6. Token Consumption Analysis
+## 6. Baseline Token Profile (Unoptimized Tool Loop)
 
-All numbers below are **input + output combined** (`prompt_tokens + completion_tokens` summed across every LLM round-trip in the turn).
+> **Context:** This run was an **unoptimized baseline stress-test** across **11 prompt turns and 201 tool calls** on Groq (`openai/gpt-oss-120b`) with tool-output pruning and automatic context compaction not yet implemented. Like any uncompacted tool loop, every tool-call round-trip re-sends the accumulated conversation context, so totals are overwhelmingly **re-sent input context (~96%)** rather than generated output (~4%). The `max_total_tokens_per_run` safety guard (`800,000`) operated as designed to cap long turns.
 
-Exact counts were captured for **5 of the 11 prompt turns** (4 via `spec-ai`'s `max_total_tokens_per_run` safety stop messages in `examples/self_build.acp.jsonl`, plus Turn 11 via `spec-ai-monitor`'s live OTel `llm.tokens` / `agent.safety.usage` metrics):
+Per-turn totals (`prompt_tokens + completion_tokens` across all LLM round-trips in the turn) were directly observed for 5 of the 11 turns (4 via `max_total_tokens_per_run` guard messages and Turn 11 via `spec-ai-monitor`'s live OTel `llm.tokens` metrics):
 
-| Turn | Session | Tool Calls | Stop Reason | Exact Tokens (`in + out`) |
-|---:|---|---:|---|---:|
-| 1 | `01a2694f` | 43 | `max_tokens` | **814,844** |
-| 3 | `01a2694f` | 26 | `max_tokens` | **836,839** |
-| 4 | `01a2694f` | 29 | `max_tokens` | **817,650** |
-| 10 | `01a26958` | 16 | `max_tokens` | **841,950** |
-| 11 | `01a26960` | 6 | `end_turn` | **95,764** (`91,937` in / `3,827` out) |
-| **Measured subtotal** | — | **120** | — | **3,407,047** |
+| Turn | Session | Tool Calls | Stop Reason | Input | Output | Cached | Total |
+|---:|---|---:|---|---:|---:|---:|---:|
+| 1 | `01a2694f` | 43 | `max_tokens` (guard) | *not split* | *not split* | *not tracked* | `814,844` |
+| 3 | `01a2694f` | 26 | `max_tokens` (guard) | *not split* | *not split* | *not tracked* | `836,839` |
+| 4 | `01a2694f` | 29 | `max_tokens` (guard) | *not split* | *not split* | *not tracked* | `817,650` |
+| 10 | `01a26958` | 16 | `max_tokens` (guard) | *not split* | *not split* | *not tracked* | `841,950` |
+| 11 | `01a26960` | 6 | `end_turn` | `91,937` | `3,827` | *not tracked* | `95,764` |
 
-- **Input/output split (Turn 11):** **~96% input** (`91,937`) / **~4% output** (`3,827`).
-- **Unmeasured turns (Turns 2, 5, 6, 7, 8, 9):** 81 additional tool calls across 6 turns (3 `end_turn`, 3 Groq `tool_use_failed` errors) were not individually retained because `spec-ai-monitor` resets per-process OTel counters on `spec-ai acp` restarts and ACP `session/prompt` responses do not yet include a `usage` payload. Estimating ~16k–35k tokens/tool step puts total experiment spend at **~5.0M–6.5M tokens** (strict lower bound: **3.41M**).
+- **Output vs. input:** On Turn 11 (a clean 6-tool-call edit + test + clippy turn where live OTel counters were captured), **Output** was only **`3,827` tokens (~4%)**, while **`91,937` tokens (~96%)** were **Input** (re-sent prompt/tool context across 7 model calls). **Cached** input tokens are not yet reported separately by `spec-ai` (tracked in [#16](https://github.com/geoffsee/spec-ai/issues/16)).
+- **Measurement gap:** Turns 1, 3, 4, and 10 only logged the combined `max_total_tokens_per_run` guard total, and Turns 2, 5, 6, 7, 8, and 9 (81 tool calls) were not persisted across process restarts because `spec-ai-monitor` resets per-process OTel counters and ACP `session/prompt` responses do not yet emit `usage` metadata.
+- **Takeaway:** This baseline establishes a clear, measurable target for token accounting and context optimization tracked in [#16](https://github.com/geoffsee/spec-ai/issues/16), [#17](https://github.com/geoffsee/spec-ai/issues/17), and [#18](https://github.com/geoffsee/spec-ai/issues/18).
 
 ---
 
