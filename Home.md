@@ -4,4 +4,5 @@ Documentation, dogfooding logs, and experiments for [`geoffsee/spec-ai`](https:/
 
 ## Experiments
 
-- [[Experiment: v1.1.1 ACP Dogfood — Building acpspy|Experiment-v1.1.1-ACP-Dogfood-acpspy]] — End-to-end validation of the official immutable `v1.1.1` release (`spec-ai acp`, `spec-ai-otel-relay`, and `spec-ai-monitor`) driving Groq (`openai/gpt-oss-120b`) to build an ACP v1 wire transcript analyzer and run it against its own build transcript.
+- [[Experiment: v1.2.0 ACP Optimization Benchmark|Experiment-v1.2.0-ACP-Optimization-Benchmark]] — Controlled A/B follow-up on immutable `v1.2.0` measuring exact Input / Output / Cached token splits via ACP `_meta.usage` and DuckDB persistence, prompt-cache hit rates (52.5%), `session/resume` compaction (3.25× fewer tokens/tool), and tool-loop reliability against the `v1.1.1` baseline.
+- [[Experiment: v1.1.1 ACP Dogfood — Building acpspy|Experiment-v1.1.1-ACP-Dogfood-acpspy]] — Initial baseline validation of immutable `v1.1.1` (`spec-ai acp`, `spec-ai-otel-relay`, and `spec-ai-monitor`) driving Groq (`openai/gpt-oss-120b`) to build `acpspy`.
