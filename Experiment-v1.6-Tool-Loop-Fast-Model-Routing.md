@@ -89,4 +89,41 @@ During Run 1 (`eval-fast-routing-run1`), `AgentBuilder` constructed `fast_provid
 3. **Why learned routing stayed conservative (`8` fast / `116` main):**
    - Only `fast` calls generate training labels (`22` `label = 0` vs. `5` `label = 1`), and `TinymindPrototype` with `prototype_temperature = 0.25` + `route_confidence = 0.65` defaults to `main` whenever a step is near the boundary.
    - Because `20b` succeeded on `19` consecutive cold-start probes before hitting a single failure, cold-start exploration lasted 82 calls (`~40%` of the run).
-4. **Not a multi-run win claim:** This is a single-run validation (`n = 1`, `FAIL` due to `120b` `tool_use_failed`). Multi-run (`>= 3` runs/arm) cost, latency, and solve-rate benchmarking is required before changing defaults or claiming a win against the `v1.5.0` noise floor.
+4. **Not a multi-run win claim:** Run 2 was a single-run validation (`n = 1`). Below is the controlled 3-round interleaved A/B benchmark (`n = 3` per arm) on [PR #65](https://github.com/geoffsee/spec-ai/pull/65) (`623066a`).
+
+---
+
+## 5. Controlled 3-Round Interleaved A/B Benchmark (`PR #65`, `623066a`)
+
+To eliminate time-of-day / Groq-load confounding and test the 8-success cold-start exit cap + `tool_use_failed` tool-list nudge (`MAX_TOOL_USE_RETRIES = 4`) + `EDIT_PROGRESS_HINT`, we ran **3 interleaved rounds** (`R1: main → fast`, `R2: fast → main`, `R3: main → fast`) using the identical release binary (`623066a`) and `minishlab/blink-code-16M`:
+
+![3-Round Interleaved A/B: Total Tokens and Estimated USD Cost](images/v16-fast-routing/04_interleaved_3run_tokens_and_usd.png)
+
+![3-Round Interleaved A/B: LLM Round-Trips and Wall Time](images/v16-fast-routing/05_interleaved_calls_and_solve_rate.png)
+
+### 5.1 Run-by-Run Results (`eval-v16-interleaved-fast-ab`)
+
+| Arm | Round | Solved | `cargo test` | `clippy` | Uncached In | Cached In | Hit % | Output | Total Tokens | LLM Calls (`120b` / `20b`) | Est. USD* | Wall (s) |
+|---|---:|:---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `arm-main-only` | R1 | **YES** | `0` | `0` | `646,779` | `1,093,632` | `62.8%` | `50,990` | `1,791,401` | `137 / 0` (`0.0%`) | `$0.2117` | `204.5` |
+| `arm-main-only` | R2 | **YES** | `0` | `0` | `794,080` | `1,667,840` | `67.7%` | `78,353` | `2,540,273` | `171 / 0` (`0.0%`) | `$0.2913` | `330.9` |
+| `arm-main-only` | R3 | No | `0` | `101` | `365,737` | `917,760` | `71.5%` | `56,141` | `1,339,638` | `105 / 0` (`0.0%`) | `$0.1576` | `197.4` |
+| **`arm-main-only` Median** | — | **`2/3`** (`3/3` test) | — | — | **`646,779`** | **`1,093,632`** | **`67.7%`** | **`56,141`** | **`1,791,401`** | **`137 / 0`** | **`$0.2117`** | **`204.5`** |
+| `arm-fast-router` | R1 | No | `101` | `101` | `1,293,212` | `2,407,680` | `65.1%` | `79,981` | `3,780,873` | `197 / 97` (`33.0%`) | `$0.3495` | `310.4` |
+| `arm-fast-router` | R2 | No | `101` | `101` | `1,252,509` | `2,821,120` | `69.3%` | `96,228` | `4,169,857` | `254 / 10` (`3.8%`) | `$0.4510` | `379.6` |
+| `arm-fast-router` | R3 | No | `101` | `101` | `1,519,809` | `2,578,688` | `62.9%` | `117,687` | `4,216,184` | `204 / 82` (`28.7%`) | `$0.4238` | `431.1` |
+| **`arm-fast-router` Median** | — | **`0/3`** (`0/3` test) | — | — | **`1,293,212`** | **`2,578,688`** | **`65.1%`** | **`96,228`** | **`4,169,857`** | **`204 / 82` (`28.7%`)** | **`$0.4238`** | **`379.6`** |
+
+\*Estimated USD using Groq published rates (`gpt-oss-120b`: `$0.15/M` uncached in, `$0.075/M` cached in, `$0.60/M` out; `gpt-oss-20b`: `$0.075/M` uncached in, `$0.0375/M` cached in, `$0.30/M` out).
+
+### 5.2 Verdict (Clear Falsification of Per-Step `20b` Coding Delegation)
+
+1. **Per-step `gpt-oss-20b` tool-loop routing is decisively worse on every metric:**
+   - **Solve rate:** `0/3` vs. `2/3` (`0/3` vs. `3/3` `cargo test` passing).
+   - **Tokens:** `4.17M` median vs. `1.79M` (**`+132.8%`**).
+   - **Estimated USD cost:** `$0.4238` median vs. `$0.2117` (**`2.00×` more expensive** despite `20b` costing half as much per token).
+   - **Wall time:** `379.6s` median vs. `204.5s` (**`+85.6%` slower**).
+2. **Root cause:** `20b` emits *syntactically valid* tool calls (`89/93` and `75/80` tool executions succeeded, `0–2` pre-call redos), so the step-level router labels them `label = 0 (fast OK)` and keeps sending `28%–33%` of steps to `20b`. Those weaker steps fail to make semantic progress, doubling total LLM round-trips (`137 → 286` median) and repeatedly slamming turns T3–T5 into `max_turn_requests`.
+3. **Positive signal from `arm-main-only` (`120b` + PR #65 `tool_use_failed` nudge):** Compared with pre-PR #65 `blink-code-16M` (`0/3` solved, `3.29M` median), `arm-main-only` jumped to **`2/3` solved (`3/3` `cargo test` passing)** and dropped median tokens **-45.5%** (`3.29M → 1.79M`), right alongside `v1.5.0`'s `1.73M` noise floor.
+4. **Recommendation:** Keep `route_with_cortex = false` / `fast_reasoning = false` by default for coding agents; split out and land the **`tool_use_failed` tool-list nudge** (`MAX_TOOL_USE_RETRIES = 4`) independently from fast-model routing.
+
