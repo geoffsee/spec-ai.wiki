@@ -1,6 +1,6 @@
-# Experiment Progression (`v1.1.1` → `v1.4.0`)
+# Experiment Progression (`v1.1.1` → `v1.5.0-rc`)
 
-A longitudinal summary of how `spec-ai` evolved across four consecutive releases of dogfooding, A/B benchmarking, and live Neocortex + Knowledge Graph evaluation on Groq (`openai/gpt-oss-120b`).
+A longitudinal summary of how `spec-ai` evolved across five consecutive releases of dogfooding, A/B benchmarking, and live Neocortex + Knowledge Graph evaluation on Groq (`openai/gpt-oss-120b`).
 
 ```mermaid
 flowchart LR
@@ -8,6 +8,7 @@ flowchart LR
     V120 --> V130["v1.3.0 Cache & Dedup<br/>71.4% cache hit<br/>4.4k uncached/tool<br/>12 file_read dedups"]
     V130 --> V130N["v1.3.0 Neocortex Audit<br/>5.7-7.4 ms SNN<br/>6.2 MB JSON snap<br/>10+ DuckDB FK warns"]
     V130N --> V140["v1.4.0 Neocortex & Local Emb<br/>75.4% cache hit<br/>512 KB zst snap (12.1x)<br/>0 FK warns, potion-2M"]
+    V140 --> V150["v1.5.0-rc Telemetry & ORT<br/>5.8%-7.9% tool fail<br/>-42.5% tokens (potion-2M)<br/>.onnx_data + partial err usage"]
 ```
 
 ---
@@ -62,7 +63,27 @@ Controlled 3-session (6-turn, fresh process + `session/new` per session) multi-f
 
 ---
 
-## 4. Release-by-Release Feedback Loop
+## 4. Pre-Release `v1.5.0-rc` Multi-Session A/B Benchmark (`#43`, `#44`, `#49`, `#50`)
+
+Same 3-session, 6-turn `policygate` benchmark on `main @ ff21e70` ([full report](Experiment-v1.5.0-rc-Multi-Session-AB-Benchmark)):
+
+| Metric | Arm A (`off`) | Arm B (`model2vec` / `potion-base-2M`) | Arm C (`ort` / `onnx-community/granite-r2-ONNX`) |
+|---|---:|---:|---:|
+| Uncached Input (all 6 turns) | `788,958` | **`512,667` (-35.0%)** | `598,230` (-24.2%) |
+| Cached Input (all 6 turns) | `2,100,224` | `1,145,600` | `1,313,024` |
+| Cache Hit % | **72.7%** | `69.1%` | `68.7%` |
+| Output | `81,766` | **`50,008`** | `55,809` |
+| Total (`in + out`) | `2,970,948` | **`1,708,275` (-42.5%)** | `1,967,063` (-33.8%) |
+| **Session 2 Turn 1 Cold-Restart Uncached Input** | `244,685` | **`134,974` (-44.8%)** | **`136,752` (-44.1%)** |
+| Tool-Call Failure Rate (#43, #44) | **`7.9%`** (`17/214`, `17` sh_nz ok) | **`6.5%`** (`8/124`, `9` sh_nz ok, `1` noop) | **`5.8%`** (`8/138`, `4` sh_nz ok) |
+| Local Embedding Latency (med / range) | — | **`0.34 ms`** (`0.04–0.78 ms`) | `14.08 ms` (`1.96–38.75 ms`, `.onnx_data` co-downloaded) |
+| SNN Latency & Health | — | **`8.28 ms` med (`6/6` healthy)** | `9.20 ms` med (`5/6` healthy) |
+| Partial Error Usage Captured (#50) | `0` errors | `0` errors | **`1` captured** (`26,861` tokens on T4) |
+| Final `cargo test` / `cargo clippy` | Pass (`11p/0f`) / Fail | **Pass (`18p/0f`)** / **Pass** | **Pass (`13p/0f`)** / **Pass** |
+
+---
+
+## 5. Release-by-Release Feedback Loop
 
 1. **[`v1.1.1` Baseline](Experiment-v1.1.1-ACP-Dogfood-acpspy):** Proved end-to-end ACP dogfooding (`acpspy`, 7/7 tests, 0 clippy warnings, 1,986 OTel events), but exposed missing per-turn `cached` token accounting, `52.6k` tokens/tool on `session/resume`, and `tool_use_failed` / missing-`rg` failures → filed **#16, #17, #18**.
 2. **[`v1.2.0` Optimization](Experiment-v1.2.0-ACP-Optimization-Benchmark):** Delivered exact `Input`/`Output`/`Cached` accounting in ACP + DuckDB, deterministic `BTreeMap` tools, tool-output pruning, and `session/resume` compaction (`3.25×` reduction). Revealed sliding-window mid-prompt cache busting (`67% → 49% → 40%`), unpruned `file_write` arguments, 1:1 cached-token safety stops, and repeated unchanged `file_read` loops → filed **#23–#27**.
@@ -70,3 +91,4 @@ Controlled 3-session (6-turn, fresh process + `session/new` per session) multi-f
 4. **[`v1.3.0` Neocortex & Graph Evaluation](Experiment-v1.3.0-Neocortex-And-Graph-Memory):** Turned on `cortex_mode = "advise"` + `enable_graph` / `graph_memory` / `auto_graph`. Confirmed `5.7–7.4 ms` SNN observations and cross-restart persistence, while uncovering DuckDB goal-status FK errors, chat/embeddings URL coupling, flat `1.0` repeat novelty, and `6.2 MB` uncompressed snapshots → filed **#34–#37**.
 5. **[`v1.4.0` Neocortex + Local `potion-base-2M`](Experiment-v1.4.0-Neocortex-Potion-2M-Benchmark):** Eliminated all DuckDB FK warnings (`0`), added pluggable `[embeddings]` (`model2vec` / `ort` / decoupled HTTP) running `minishlab/potion-base-2M` natively with Groq, calibrated novelty with a persistent familiarity trace, and shrank snapshots `12.1×` (`6.2 MB → 512 KB`) while sustaining a **`75.4%`** prompt-cache hit rate.
 6. **[`v1.4.0` Multi-Session A/B Benchmark](Experiment-v1.4.0-Multi-Session-AB-Benchmark):** Validated official immutable `v1.4.0` across 3 fresh-process sessions (`off` vs. `potion-base-2M` vs. Granite R2 `ort`). Confirmed `0.42 ms` (`model2vec`) vs `10.40 ms` (`ort`) release embedding latency, `6/6` healthy SNN observations, `0` DuckDB FK warnings, and **32–40% uncached input reduction** on Session 2 Turn 1 cold-restart recall, while surfacing `.onnx_data` external-weight support and ACP error-path usage accounting as next polish targets.
+7. **[`v1.5.0-rc` Pre-Release A/B Benchmark](Experiment-v1.5.0-rc-Multi-Session-AB-Benchmark):** Validated `#43`, `#44`, `#49`, and `#50` live on `main @ ff21e70`. Tool-call failure rate dropped to **`5.8%–7.9%`** (down from `18.1%` in `v1.3.0` and `23.4%` in `v1.1.1`), `onnx-community/granite-embedding-small-english-r2-ONNX` auto-downloaded `.onnx` + `.onnx_data` and reloaded from local cache, mid-flight error partial usage (`26,861` tokens) was captured cleanly, and `potion-base-2M` achieved **-42.5% total tokens** and **-36.4% wall time** with clean `cargo test` + `clippy`.
