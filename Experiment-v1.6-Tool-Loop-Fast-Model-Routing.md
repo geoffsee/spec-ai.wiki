@@ -40,7 +40,9 @@ During Run 1 (`eval-fast-routing-run1`), `AgentBuilder` constructed `fast_provid
 
 ## 3. Run 2 — Clean Tool-Loop Fast Routing (`eval-fast-routing-run2`)
 
-### 3.1 `model_usage` Breakdown (DuckDB `project.db`)
+### 3.1 `model_usage` Breakdown & Online Router Trace
+
+![LLM Call Split and Online Router Trace](images/v16-fast-routing/01_model_split_and_router_phases.png)
 
 | Model | Calls | Call Share | Prompt Tokens | Completion Tokens | Total Tokens |
 |---|---:|---:|---:|---:|---:|
@@ -50,7 +52,9 @@ During Run 1 (`eval-fast-routing-run1`), `AgentBuilder` constructed `fast_provid
 
 > Note: ACP session totals (`summary.json`) report `2,672,797` total tokens (`878,544` uncached input + `1,722,880` cached input [`66.2%` hit] + `71,373` output) across `300.0s` wall time and `184 / 14` tool calls (`7.1%` fail rate).
 
-### 3.2 Per-Turn Token & Tool Summary (Run 2)
+### 3.2 Per-Turn Token & Cache Hit Rate Summary (Run 2)
+
+![Per-Turn Token Breakdown and Cache Hit Rate](images/v16-fast-routing/02_per_turn_tokens_and_cache.png)
 
 | Turn | Stop Reason | Uncached Input | Cached Input | Cache Hit % | Output | Total Tokens | Tools (OK/Fail) | Wall Time |
 |---|---|---:|---:|---:|---:|---:|---:|---:|
@@ -64,7 +68,9 @@ During Run 1 (`eval-fast-routing-run1`), `AgentBuilder` constructed `fast_provid
 
 \*All three `Internal error` stops (T2, T3, T5) were caused by **`openai/gpt-oss-120b` (main)** hitting Groq `tool_use_failed` (hallucinating non-existent tools `print_tree`, `container.exec`, `repo_browser.open_file` or malformed JSON past `MAX_TOOL_USE_RETRIES`). **`openai/gpt-oss-20b` had zero provider errors and zero pre-call redos.**
 
-### 3.3 Router Telemetry (`acp.stderr.log`)
+### 3.3 Per-Call Inference Latency & Router Telemetry (`acp.stderr.log`)
+
+![Per-Call Inference Latency and Fast-Model Outcomes](images/v16-fast-routing/03_latency_and_tool_outcomes.png)
 
 | Metric | Value | Notes |
 |---|---:|---|
@@ -79,7 +85,7 @@ During Run 1 (`eval-fast-routing-run1`), `AgentBuilder` constructed `fast_provid
 ## 4. Key Findings & Next Steps
 
 1. **Done criterion verified:** `openai/gpt-oss-20b` is now reachable inside the tool loop and recorded cleanly in `model_usage` (`28` calls, `13.6%` of volume, `0` pre-call redos, `81.5%` tool-execution success rate).
-2. **Groq prompt cache did not collapse:** Overall prompt-cache hit rate held at **`66.2%`** in Run 2 (nearly identical to `66.3%` in Run 1 where `20b` only ran 4 times).
+2. **Groq prompt cache did not collapse — though `20b` was slightly slower per call (`1.13s` med vs `0.89s` for `120b`):** Overall prompt-cache hit rate held at **`66.2%`** in Run 2 (vs. `66.3%` in Run 1), while `20b` averaged more completion tokens per call (`409` vs. `337` on `120b`) and hit colder per-model prefixes.
 3. **Why learned routing stayed conservative (`8` fast / `116` main):**
    - Only `fast` calls generate training labels (`22` `label = 0` vs. `5` `label = 1`), and `TinymindPrototype` with `prototype_temperature = 0.25` + `route_confidence = 0.65` defaults to `main` whenever a step is near the boundary.
    - Because `20b` succeeded on `19` consecutive cold-start probes before hitting a single failure, cold-start exploration lasted 82 calls (`~40%` of the run).
