@@ -42,10 +42,31 @@ flowchart LR
 
 ---
 
-## 3. Release-by-Release Feedback Loop
+## 3. Multi-Session A/B Benchmark on Official `v1.4.0` ([#45](https://github.com/geoffsee/spec-ai/issues/45))
+
+Controlled 3-session (6-turn, fresh process + `session/new` per session) multi-file Rust crate benchmark ([full report](Experiment-v1.4.0-Multi-Session-AB-Benchmark)) on immutable `v1.4.0` (`aarch64-apple-darwin` release build):
+
+| Metric | Arm A (`off`) | Arm B (`model2vec` / `potion-base-2M`) | Arm C (`ort` / Granite R2 int8) |
+|---|---:|---:|---:|
+| Uncached Input (all 6 turns) | `546,432` | `639,680` *(5/6 turns)* | `1,265,540` *(3 safety-capped turns)* |
+| Cached Input (all 6 turns) | `1,383,936` | `1,363,456` | `2,708,736` |
+| Cache Hit % | **71.7%** | `68.1%` | `68.2%` |
+| Total Input | `1,930,368` | `2,003,136` | `3,974,276` |
+| Output | `68,912` | **`59,169`** | `96,405` |
+| Total (`in + out`) | **`1,999,280`** | `2,062,305` | `4,070,681` |
+| **Session 2 Turn 1 Cold-Restart Uncached Input** | `186,047` | **`111,827` (-39.9%)** | **`126,932` (-31.8%)** |
+| Local Embedding Latency (med / range) | — | **`0.42 ms`** (`0.06–0.76 ms`) | `10.40 ms` (`2.74–33.41 ms`) |
+| SNN Latency & Health (`save_every_turns = 2`) | — | **`9.28 ms` med (`6/6` healthy)** | **`8.09 ms` med (`6/6` healthy)** |
+| DuckDB Graph (`nodes / edges`) / FK Warnings | `0 / 0` / `0` | `179 / 170` / **`0`** | `290 / 281` / **`0`** |
+| Final `cargo test` / `cargo clippy` | **Pass (`13p/0f`)** / **Pass** | **Pass (`26p/0f`)** / 5 test lints | Fail (`16p/1f`) / 2 test lints |
+
+---
+
+## 4. Release-by-Release Feedback Loop
 
 1. **[`v1.1.1` Baseline](Experiment-v1.1.1-ACP-Dogfood-acpspy):** Proved end-to-end ACP dogfooding (`acpspy`, 7/7 tests, 0 clippy warnings, 1,986 OTel events), but exposed missing per-turn `cached` token accounting, `52.6k` tokens/tool on `session/resume`, and `tool_use_failed` / missing-`rg` failures → filed **#16, #17, #18**.
 2. **[`v1.2.0` Optimization](Experiment-v1.2.0-ACP-Optimization-Benchmark):** Delivered exact `Input`/`Output`/`Cached` accounting in ACP + DuckDB, deterministic `BTreeMap` tools, tool-output pruning, and `session/resume` compaction (`3.25×` reduction). Revealed sliding-window mid-prompt cache busting (`67% → 49% → 40%`), unpruned `file_write` arguments, 1:1 cached-token safety stops, and repeated unchanged `file_read` loops → filed **#23–#27**.
 3. **[`v1.3.0` Cache Checkpoints & Dedup](Experiment-v1.3.0-ACP-Cache-Checkpoint-Benchmark):** Batched checkpoint pruning (`prune_watermark`) lifted cache hits from `52.5% → 71.4%` (and sustained `72.2%` on `session/resume`), cut `session/resume` uncached input/tool by another `2.17×`, added Anthropic `cache_control` breakpoints, and short-circuited 12 redundant `file_read` calls.
 4. **[`v1.3.0` Neocortex & Graph Evaluation](Experiment-v1.3.0-Neocortex-And-Graph-Memory):** Turned on `cortex_mode = "advise"` + `enable_graph` / `graph_memory` / `auto_graph`. Confirmed `5.7–7.4 ms` SNN observations and cross-restart persistence, while uncovering DuckDB goal-status FK errors, chat/embeddings URL coupling, flat `1.0` repeat novelty, and `6.2 MB` uncompressed snapshots → filed **#34–#37**.
 5. **[`v1.4.0` Neocortex + Local `potion-base-2M`](Experiment-v1.4.0-Neocortex-Potion-2M-Benchmark):** Eliminated all DuckDB FK warnings (`0`), added pluggable `[embeddings]` (`model2vec` / `ort` / decoupled HTTP) running `minishlab/potion-base-2M` natively with Groq, calibrated novelty with a persistent familiarity trace, and shrank snapshots `12.1×` (`6.2 MB → 512 KB`) while sustaining a **`75.4%`** prompt-cache hit rate.
+6. **[`v1.4.0` Multi-Session A/B Benchmark](Experiment-v1.4.0-Multi-Session-AB-Benchmark):** Validated official immutable `v1.4.0` across 3 fresh-process sessions (`off` vs. `potion-base-2M` vs. Granite R2 `ort`). Confirmed `0.42 ms` (`model2vec`) vs `10.40 ms` (`ort`) release embedding latency, `6/6` healthy SNN observations, `0` DuckDB FK warnings, and **32–40% uncached input reduction** on Session 2 Turn 1 cold-restart recall, while surfacing `.onnx_data` external-weight support and ACP error-path usage accounting as next polish targets.
