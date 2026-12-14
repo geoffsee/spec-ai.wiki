@@ -2,6 +2,10 @@
 
 Documentation, dogfooding logs, and experiments for [`geoffsee/spec-ai`](https://github.com/geoffsee/spec-ai).
 
+## Architecture
+
+- **[[Architecture: Agent Execution Loops Across Configurations|Architecture-Agent-Loops]]** — Mermaid flowcharts of all four `spec-ai` agent-loop configurations (Baseline, Memory + Compact Repo Graph, Online Salience Reranking, and Tool-Loop Fast-Model Routing + Recovery Nudges) with empirical status.
+
 ## Experiments
 
 - **[[Experiment: v1.6 Tool-Loop Fast-Model Routing (tinymind + gpt-oss-20b/120b + blink-code-16M, 5 Charts)|Experiment-v1.6-Tool-Loop-Fast-Model-Routing]]** — Live validation + 3-round interleaved A/B benchmark (`PR #65`, `623066a`) comparing `120b` main-only vs. `120b+20b` `TinymindPrototype` tool-loop routing (`blink-code-16M`). **Falsified per-step `20b` coding delegation:** `arm-fast-router` (`28.7%` median fast calls) scored `0/3` solved with **`+132.8%` tokens (`4.17M` vs. `1.79M`)** and **`2.00×` USD cost (`$0.424` vs. `$0.212`)** because syntactically valid `20b` calls doubled round-trips (`137 → 286`). Meanwhile `arm-main-only` (with the new `tool_use_failed` tool-list nudge) hit **`2/3` solved (`3/3` `cargo test` passing)** and cut `blink-code-16M` median tokens **-45.5%** (`3.29M → 1.79M`).
