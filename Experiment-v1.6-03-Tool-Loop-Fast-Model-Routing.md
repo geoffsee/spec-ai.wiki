@@ -133,5 +133,12 @@ To eliminate time-of-day / Groq-load confounding and test the 8-success cold-sta
 ## Conclusion
 
 - **Verdict:** **Clear falsification of per-step `gpt-oss-20b` coding delegation (`n = 3` interleaved rounds per arm).**
-- **Key Evidence:** `arm-fast-router` scored `0/3` solved vs `2/3` (`0/3` vs `3/3` `cargo test`), burned `+132.8%` more tokens (`4.17M` vs `1.79M`), cost `2.00×` more USD (`$0.4238` vs `$0.2117`), and ran `+85.6%` slower (`379.6s` vs `204.5s`) because syntactically valid `20b` tool calls doubled LLM round-trips (`137 → 286`).
-- **Action Taken:** Closed `PR #65`; kept `route_with_cortex = false` / `fast_reasoning = false`; split only the non-routing recovery nudges into `PR #68` for isolated evaluation in `Experiment-v1.6-04`.
+- **Key Evidence:** `arm-fast-router` scored `0/3` solved vs `2/3` (`0/3` vs `3/3` `cargo test`), burned `+132.8%` more tokens (`4.17M` vs `1.79M`), cost `2.00×` more USD (`$0.4238` vs `$0.2117`), and ran `+85.6%` slower (`379.6s` vs `204.5s`).
+- **Gaps Exposed:**
+  1. **Syntax ≠ semantic progress:** `gpt-oss-20b` emitted syntactically valid tool calls (`89/93` and `75/80` tool executions succeeded, `0–2` pre-call redos), fooling the step-level router into labeling them `label = 0 (fast OK)` while failing to advance the coding task—doubling LLM round-trips (`137 → 286`) and slamming turns T3–T5 into `max_turn_requests`.
+  2. **Per-model KV cache fragmentation & verbosity:** Switching models mid-turn broke prefix warmth and `20b` emitted longer completions (`409` vs `337` tokens/call) at slower median latency (`1.13s` vs `0.89s`).
+  3. **Confounded PR scope:** Bundling recovery nudges inside the fast-routing PR prevented clean attribution of `arm-main-only`'s `2/3` solved result.
+- **Targeted Improvements:**
+  1. Close `PR #65` and keep `route_with_cortex = false` / `fast_reasoning = false` for coding tool loops.
+  2. Add Loop 1–3 stage instrumentation + per-call `cached_tokens` (`#67`) before further loop edits.
+  3. Split out the non-routing recovery nudges into `PR #68` and test them in isolation (`Experiment-v1.6-04`).

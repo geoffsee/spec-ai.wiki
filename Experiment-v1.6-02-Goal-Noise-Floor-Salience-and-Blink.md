@@ -91,4 +91,11 @@ After 78 online updates in `default.cortex.zst`, `is_cross_session` flipped nega
 
 - **Verdict:** **No multi-run win over `v1.5.0` (`n = 3` per arm); online `GraphSalienceHead` learning decisively falsified.**
 - **Key Evidence:** Every live 3-run median stayed inside the `v1.5.0` noise band (`1.19M–4.76M` tokens). Both offline causal replay (`n = 14` DBs, `69` turns: `NDCG@6` `0.7119` vs `0.7322`) and the 20-turn long-horizon A/B (`+47.0%` tokens, `0` vs `31` passing tests) proved online salience updates degrade fixed priors.
-- **Action Taken:** Kept `graph_salience_enabled = false` by default (`#63`); kept `v1.6.0` (`#60`) unmerged; adopted `minishlab/blink-code-16M` (`0.30 ms`) as the fixed product default (`#64`) for subsequent experiments.
+- **Gaps Exposed:**
+  1. **Class-imbalance weight drift:** Per-turn negative labels (`recalled & untouched`) outnumber positive touches, flipping `is_cross_session` negative (`+0.200 → -0.159`), collapsing `recency_decay` (`+0.300 → +0.003`), and pushing `useful_bias` to `-0.366` after 78 updates.
+  2. **Saturated reward signal (`#66`):** Unbounded linear `score_outcome` sums pegged `cortex.reward` at `+1.0` on multi-tool turns even when `safety_stop` fired.
+  3. **Low statistical power of `n = 3` full runs:** Identical builds ranged from `0/3` to `3/3` solved, masking moderate improvements.
+- **Targeted Improvements:**
+  1. Keep `graph_salience_enabled = false` (`#63`) and retain fixed structural priors for `[Repo Graph]` ranking.
+  2. Bound `score_outcome` with a smoothed rate so penalties pull negative (`#69` / Closes `#66`).
+  3. Lock `minishlab/blink-code-16M` (`0.30 ms`) as the fixed default (`#64`) and move to paired turn-snapshot ladders (`n ≥ 20`) instead of `n = 3` full runs.

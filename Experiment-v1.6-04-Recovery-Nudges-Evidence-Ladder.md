@@ -98,5 +98,14 @@
 ## Conclusion
 
 - **Verdict:** **Non-win / regression in Rung (b) (`n = 20` paired turns, `blink-code-16M` constant).**
-- **Key Evidence:** `base` finished cleanly on `12/20` turns (`60.0%`, `$0.0955`/clean turn) vs `nudges` `8/20` (`40.0%`, `$0.1492`/clean turn) — `1–5` paired head-to-head. `EDIT_PROGRESS_HINT` fired `0` times across all 20 paired turns, `max_turn_requests` stops rose `1 → 7`, and `tool_use_failed` pairs finished `5/12` vs `7/12`. The `n = 3` Rung (c) confirm (`2/3` vs `1/3`) is small-sample noise.
-- **Action Taken:** Kept `PR #68` unmerged pending review; moved on to evaluating the converging turn-limit extension (`PR #71`) on an expanded 28-snapshot paired ladder.
+- **Key Evidence:** `base` finished cleanly on `12/20` turns (`60.0%`, `$0.0955`/clean turn) vs `nudges` `8/20` (`40.0%`, `$0.1492`/clean turn) — `1–5` paired head-to-head. The `n = 3` Rung (c) confirm (`2/3` vs `1/3`) was small-sample noise.
+- **Gaps Exposed:**
+  1. **Dead trigger in live turns:** `EDIT_PROGRESS_HINT` fired **0 times** across all 20 paired turns (`n = 0` amnesia streaks on `nudges`), despite occurring `n = 195` times in longer uncapped historical runs—meaning post-failure read thrashing is a late-turn symptom rather than the primary cause of `400k`-capped failures.
+  2. **Retry cap is not the bottleneck:** `tool_use_failed` already recovered on `91.6%` (`141/154`) of Rung (a) calls; raising `MAX_TOOL_USE_RETRIES` `2 → 4` did not improve paired turn completion (`5/12` vs `7/12` on TUF/error pairs) and coincided with `max_turn_requests` stops jumping `1 → 7`.
+  3. **Pruning truncates failing checks (verified via `spec-ai-lldb-mcp`):** `ToolLoopTranscript::render` (`pruning.rs:313`) truncates any `Success` output `> 1,200` chars behind `prune_watermark`—including failing `cargo test`/`clippy` outputs (recorded as `Success` since `#43`).
+- **Targeted Improvements:**
+  1. Keep `PR #68` unmerged (do not ship nudges that fail paired Rung (b) evaluation).
+  2. Target the actual dominant failure modes directly on an expanded 28-snapshot paired ladder (`20` standard + `8` stored slow-grind T6 turns):
+     - **Pin the latest failing `shell` check output** in `ToolLoopTranscript::render` so pruning never erases active compiler/clippy diagnostics.
+     - **Multi-edit tool call** so several lint/compile fixes land in one model step (cutting round-trips, `max_tool_output_bytes`, and uncached prompt replay).
+     - Audit `max_tool_output_bytes` (`256 KB`) and `max_repeated_tool_calls` (`search`) cutoffs, which accounted for half of `max_turn_requests` stops on long turns.

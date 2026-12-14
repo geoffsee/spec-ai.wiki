@@ -84,4 +84,11 @@ Controlled 3-arm, 3-session (6-turn) benchmark (`Arm A off` vs. `Arm B potion-2M
 
 - **Verdict:** **Initial single-run validation (`n = 1` per arm); superseded by multi-run noise-floor and offline replay tests in `Experiment-v1.6-02`.**
 - **Key Evidence:** `TinymindPrototype` reached `78.93%` online accuracy (`0.001 ms`), canonical `File → Symbol` KG extraction populated `37+` hubs / `444–592` edges with `0` DuckDB FK warnings, and `Arm C (Granite R2)` cut tokens `-35.9%` (`3.98M → 2.55M`) in this single-run pass.
-- **Action Taken:** Landed the underlying infrastructure (`#56`, `#61`, `#62`, `#63`) incrementally and subjected each piece to `n = 3` multi-run and offline replay validation in `Experiment-v1.6-02`.
+- **Gaps Exposed:**
+  1. Single-run (`n = 1`) benchmarks cannot separate real gains from the wide LLM variance band (`1.19M–4.76M` tokens).
+  2. `TinymindPrototype` recorded **0 live fast-model calls** across all `model_usage` rows because the pre-loop `detect_task_type` gate never triggered on coding prompts.
+  3. Online `GraphSalienceHead` updates lacked multi-turn / cross-project generalization checks.
+- **Targeted Improvements:**
+  1. Gate all future claims on `n ≥ 3` multi-run / paired evaluation rather than `n = 1` runs.
+  2. Evaluate `GraphSalienceHead` via causal offline replay and 20-turn long-horizon A/B (`Experiment-v1.6-02`).
+  3. Wire `TinymindPrototype` directly into the tool loop if fast-model routing is tested (`Experiment-v1.6-03`).
