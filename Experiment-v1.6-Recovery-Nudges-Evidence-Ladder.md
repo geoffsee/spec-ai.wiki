@@ -12,6 +12,8 @@
 
 ## 1. Per-Nudge Split (Rung (a) Base Rates vs. Rung (b) Paired Results)
 
+![Per-Nudge Split and Rung (b) Stop-Reason Shift](images/v16-recovery-nudges/02_per_nudge_split_and_stops.png)
+
 ### 1.1 Tool-List Nudge (`MAX_TOOL_USE_RETRIES = 4` + sorted `tool_registry` names)
 
 | Metric | Rung (a) Stored Base Rate | Rung (b) `base` (`n = 20` turns) | Rung (b) `nudges` (`n = 20` turns) |
@@ -39,6 +41,10 @@
 ---
 
 ## 2. Rung (b) Aggregate & Raw Per-Pair Table (`n = 20` pairs, `400k` cap, interleaved)
+
+![Rung (b) Paired Outcomes and Cost vs. Rung (c) Confirm](images/v16-recovery-nudges/01_paired_20_outcomes_and_cost.png)
+
+![Per-Pair Token Spend and Outcomes Across All 20 Snapshots](images/v16-recovery-nudges/03_per_pair_tokens_and_outcomes.png)
 
 | Arm (`n = 20`) | Clean (`end_turn`) | Total Tokens | Total USD | USD / Clean Turn | Stop Breakdown |
 |---|---:|---:|---:|---:|---|
