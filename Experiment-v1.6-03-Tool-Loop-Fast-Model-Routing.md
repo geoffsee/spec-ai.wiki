@@ -127,3 +127,11 @@ To eliminate time-of-day / Groq-load confounding and test the 8-success cold-sta
 3. **Positive signal from `arm-main-only` (`120b` + PR #65 `tool_use_failed` nudge):** Compared with pre-PR #65 `blink-code-16M` (`0/3` solved, `3.29M` median), `arm-main-only` jumped to **`2/3` solved (`3/3` `cargo test` passing)** and dropped median tokens **-45.5%** (`3.29M → 1.79M`), right alongside `v1.5.0`'s `1.73M` noise floor.
 4. **Recommendation:** Keep `route_with_cortex = false` / `fast_reasoning = false` by default for coding agents; split out and land the **`tool_use_failed` tool-list nudge** (`MAX_TOOL_USE_RETRIES = 4`) independently from fast-model routing.
 
+
+---
+
+## Conclusion
+
+- **Verdict:** **Clear falsification of per-step `gpt-oss-20b` coding delegation (`n = 3` interleaved rounds per arm).**
+- **Key Evidence:** `arm-fast-router` scored `0/3` solved vs `2/3` (`0/3` vs `3/3` `cargo test`), burned `+132.8%` more tokens (`4.17M` vs `1.79M`), cost `2.00×` more USD (`$0.4238` vs `$0.2117`), and ran `+85.6%` slower (`379.6s` vs `204.5s`) because syntactically valid `20b` tool calls doubled LLM round-trips (`137 → 286`).
+- **Action Taken:** Closed `PR #65`; kept `route_with_cortex = false` / `fast_reasoning = false`; split only the non-routing recovery nudges into `PR #68` for isolated evaluation in `Experiment-v1.6-04`.

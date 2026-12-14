@@ -84,3 +84,11 @@ After 78 online updates in `default.cortex.zst`, `is_cross_session` flipped nega
 
 - Both Blink models run natively through `model2vec-rs` at **`0.30–0.40 ms`** median latency (same sub-millisecond tier as `potion-base-2M`, ~80× faster than Granite R2).
 - `blink-8M` achieved `2/3` solved with the tightest 3-run token spread (`679k`), though its median (`2.66M`) remained inside the noise band and above `potion-2M` (`1.95M`).
+
+---
+
+## Conclusion
+
+- **Verdict:** **No multi-run win over `v1.5.0` (`n = 3` per arm); online `GraphSalienceHead` learning decisively falsified.**
+- **Key Evidence:** Every live 3-run median stayed inside the `v1.5.0` noise band (`1.19M–4.76M` tokens). Both offline causal replay (`n = 14` DBs, `69` turns: `NDCG@6` `0.7119` vs `0.7322`) and the 20-turn long-horizon A/B (`+47.0%` tokens, `0` vs `31` passing tests) proved online salience updates degrade fixed priors.
+- **Action Taken:** Kept `graph_salience_enabled = false` by default (`#63`); kept `v1.6.0` (`#60`) unmerged; adopted `minishlab/blink-code-16M` (`0.30 ms`) as the fixed product default (`#64`) for subsequent experiments.

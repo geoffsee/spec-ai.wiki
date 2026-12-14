@@ -77,3 +77,11 @@ Controlled 3-arm, 3-session (6-turn) benchmark (`Arm A off` vs. `Arm B potion-2M
 
 ### 14. Local AI Wall-Time Overhead & Throughput
 ![Overhead and Throughput](images/v16-kg-v2/14_overhead_and_throughput.png)
+
+---
+
+## Conclusion
+
+- **Verdict:** **Initial single-run validation (`n = 1` per arm); superseded by multi-run noise-floor and offline replay tests in `Experiment-v1.6-02`.**
+- **Key Evidence:** `TinymindPrototype` reached `78.93%` online accuracy (`0.001 ms`), canonical `File → Symbol` KG extraction populated `37+` hubs / `444–592` edges with `0` DuckDB FK warnings, and `Arm C (Granite R2)` cut tokens `-35.9%` (`3.98M → 2.55M`) in this single-run pass.
+- **Action Taken:** Landed the underlying infrastructure (`#56`, `#61`, `#62`, `#63`) incrementally and subjected each piece to `n = 3` multi-run and offline replay validation in `Experiment-v1.6-02`.

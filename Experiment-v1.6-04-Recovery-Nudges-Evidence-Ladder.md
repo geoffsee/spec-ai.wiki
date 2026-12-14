@@ -92,3 +92,11 @@
 - **`base` (`n = 3`):** `1 / 3` solved, `$1.5121` total, **`$1.5121` / solved task** (`9,339,085` tokens).
 - **`nudges` (`n = 3`):** `2 / 3` solved, `$1.2818` total, **`$0.6409` / solved task** (`7,921,326` tokens).
 - **Why this is NOT a win:** With `n = 3`, identical builds range from `0/3` to `3/3`. Because Rung (b) (`n = 20` paired turns) showed `nudges` finishing fewer turns (`8/20` vs `12/20`) at higher cost per clean turn (`$0.1492` vs `$0.0955`), **`PR #68` is NOT merged.**
+
+---
+
+## Conclusion
+
+- **Verdict:** **Non-win / regression in Rung (b) (`n = 20` paired turns, `blink-code-16M` constant).**
+- **Key Evidence:** `base` finished cleanly on `12/20` turns (`60.0%`, `$0.0955`/clean turn) vs `nudges` `8/20` (`40.0%`, `$0.1492`/clean turn) — `1–5` paired head-to-head. `EDIT_PROGRESS_HINT` fired `0` times across all 20 paired turns, `max_turn_requests` stops rose `1 → 7`, and `tool_use_failed` pairs finished `5/12` vs `7/12`. The `n = 3` Rung (c) confirm (`2/3` vs `1/3`) is small-sample noise.
+- **Action Taken:** Kept `PR #68` unmerged pending review; moved on to evaluating the converging turn-limit extension (`PR #71`) on an expanded 28-snapshot paired ladder.
