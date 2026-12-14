@@ -79,9 +79,26 @@
 | P27 | SG-T6 | `sg07_step4a_r2_granite` | ✓ `end_turn` | $0.0699 | ✓ `end_turn` | $0.0285 | -0.0414 | `1/0/0/0/0` | ✗→✓ |
 | P28 | SG-T6 | `sg08_step4b_r1_potion` | ✗ `max_tool_loop_iterations` | $0.1688 | ✓ `end_turn` | $0.0842 | -0.0846 | `1/19/0/0/0` | ✗→✓ |
 
+## 5. Rung (c) — 3-Run Full Interleaved Confirm on Landed `main @ 6fa792b` (`#72`, `#74`, `#75`, `#76`)
+
+Following the clear Rung (b) win, the 4 proven winners (`#72`→PR `#78`, `#74`→PR `#79`, `#75`→PR `#80`, `#76`→PR `#81`) were merged to `main` (`6fa792b`), while `#73` was tightened with a 12-exchange TTL and kept open in PR `#82`. We then ran `n = 3` full interleaved 3-session (6-turn) end-to-end runs per arm (`blink-code-16M` constant):
+
+| Round | Arm | Solved (`test=0 & clippy=0`) | Clean Turns | `max_turn_requests` | Total Tokens | Total USD | Wall Time | Live Triggers (`#72 / #74 / #75`) |
+|---:|---|---|---:|---:|---:|---:|---:|---|
+| R1 | `base` (`ef6f5cb`) | ✓ `True` | 5/6 | 1 | 1,869,342 | $0.2934 | 189.8s | `0 / 0 / 0` |
+| R1 | **`main` (`6fa792b`)** | **✓ `True`** | **6/6** | **0** | **1,163,715** | **$0.1901** | **149.2s** | **`4 / 1 / 8`** |
+| R2 | `base` (`ef6f5cb`) | ✓ `True` | 4/6 | 1 | 1,692,981 | $0.2701 | 155.4s | `0 / 0 / 0` |
+| R2 | **`main` (`6fa792b`)** | **✓ `True`** | **5/6** | **0** | **1,305,924** | **$0.2118** | **140.2s** | **`0 / 5 / 1`** |
+| R3 | `base` (`ef6f5cb`) | ✗ `False` (`101/101`) | 2/6 | 1 | 1,244,182 | $0.2004 | 124.7s | `0 / 0 / 0` |
+| R3 | **`main` (`6fa792b`)** | **✓ `True`** | **4/6** | **0** | **1,537,000** | **$0.2432** | **135.1s** | **`2 / 5 / 7`** |
+| **Total / Median** | **`base` (`n = 3`)** | **2/3 (66.7%)** | **11/18 (61.1%)** | **3** | **4.81M (med 1.69M)** | **$0.7639 ($0.3820/solved)** | **med 155.4s** | `0 / 0 / 0` |
+| **Total / Median** | **`main` (`n = 3`)** | **3/3 (100.0%)** | **15/18 (83.3%)** | **0** | **4.01M (med 1.31M)** | **$0.6451 ($0.2150/solved, -43.7%)** | **med 140.2s** | **`6 / 11 / 16`** |
+
 ## Conclusion
 
-- **Verdict:** **CLEAR WIN on Rung (b) (`n = 28` paired turns, `blink-code-16M` constant).** `exp06` (`#72`–`#76`) raised overall clean turn finish rate from **13/28 (46.4%) → 21/28 (75.0%) (`+28.6 pp`, 95% CI `[+3.6, +50.1]`, paired `11–3`)**, cut **dollars per clean turn by `-46.8%` (`$0.1647 → $0.0876`)** while also lowering total raw spend (`$2.1413 → $1.8403`, `-14.1%`), and more than doubled **T6 `cargo test && clippy` solve rate (`4/12 → 9/12`, `33.3% → 75.0%`, `-62.6%` $/solved)**.
+- **Verdict:** **CLEAR WIN confirmed across both Rung (b) (`n = 28` paired turns) and Rung (c) (`n = 3` full interleaved runs/arm, `blink-code-16M` constant).**
+  - **Rung (b) (`n = 28` pairs):** Clean turn finish rate rose **13/28 (46.4%) → 21/28 (75.0%) (`+28.6 pp`, 95% CI `[+3.6, +50.1]`, paired `11–3`)**, `$/clean` dropped **`-46.8%` (`$0.1647 → $0.0876`)**, and T6 `cargo test && clippy` solve rate more than doubled (**`4/12 → 9/12`**, **`-62.6%`** `$/solved`).
+  - **Rung (c) (`n = 3` full 6-turn runs/arm on landed `main @ 6fa792b`):** **`3/3 (100%)` solved vs `2/3 (66.7%)`**, clean turns **`15/18 (83.3%)` vs `11/18 (61.1%)`**, **`0` `max_turn_requests` vs `3`**, median tokens **`1.31M` vs `1.69M` (`-22.9%`)**, and **`$/solved` cut `-43.7%` (`$0.3820 → $0.2150`)**.
 - **Key Evidence:**
   - **Standard 20 cohort (`n = 20`):** `8/20 (40.0%) → 16/20 (80.0%)` (`+40.0 pp`, 95% CI `[+15.0, +65.0]`), paired **`9–1` (McNemar `p = 0.0215`)**, `$/clean` cut **`-57.9%` (`$0.1780 → $0.0749`)**.
   - **All 5 mechanisms executed live:** `#72` (`26` multi-edits across `17/28` pairs, `9` flip wins vs `1` loss), `#73` (`192` pin events across `9/28` pairs), `#74` (`1` compaction, `0` `max_tool_output_bytes` deaths vs `2` on `base`), `#75` (`26` `search` loop blocks across `5/28` pairs, `0` `search` `max_repeated_tool_calls` deaths vs `2` on `base`), and `#76` (`4/4` `100%` ACP `_meta.safetyLimit` coverage).
